@@ -32,3 +32,12 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Paquetes y firma para uso personal
+*.apk
+*.aab
+*.apks
+*.jks
+*.keystore
+keystore.properties
+local.properties
