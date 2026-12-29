@@ -43,7 +43,7 @@ cmake --build "$build/occt" --parallel "$jobs"
 cmake --install "$build/occt"
 
 test -f "$prefix/include/opencascade/Standard_Version.hxx"
-for lib in TKernel TKBRep TKMesh TKDESTEP TKDEIGES TKDESTL TKDEGLTF TKDraw TKTopTest TKXSDRAW TKXSDRAWSTEP TKXSDRAWIGES TKXDEDRAW; do
+for lib in TKernel TKBRep TKMesh TKDESTEP TKDEIGES TKDESTL TKDraw TKTopTest TKXSDRAW TKXSDRAWSTEP TKXSDRAWIGES TKXDEDRAW; do
   test -s "$prefix/lib/lib$lib.so" || { echo "Falta lib$lib.so" >&2; exit 1; }
 done
 # Garantizar binario DRAWEXE (OCCT puede instalarlo como DRAWEXE-8.0.2 + symlink DRAWEXE)

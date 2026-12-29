@@ -32,7 +32,10 @@ ROOT = Path(os.environ.get("CAE_BUILD_ROOT", "/tmp/cae-android"))
 SDK = Path(os.environ.get("ANDROID_SDK_ROOT", "/tmp/android-sdk"))
 NDK = Path(os.environ.get("ANDROID_NDK_HOME", SDK / "ndk/30.0.16248370"))
 BIN = NDK / "toolchains/llvm/prebuilt/linux-x86_64/bin"
-SYSTEM_LIBS = {"libc.so", "libm.so", "libz.so", "liblog.so", "libdl.so", "libandroid.so"}
+SYSTEM_LIBS = {
+    "libc.so", "libm.so", "libz.so", "liblog.so", "libdl.so", "libandroid.so",
+    "libEGL.so", "libGLESv2.so", "libGLESv3.so",
+}
 
 SITECUSTOMIZE_PY = r'''"""Bootstrap de extensiones nativas Android desde nativeLibraryDir (W^X)."""
 import importlib.abc
