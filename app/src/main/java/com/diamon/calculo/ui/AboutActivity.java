@@ -43,7 +43,10 @@ public class AboutActivity extends AppCompatActivity {
         layout.addView(subtitle);
 
         // Version
-        layout.addView(createCard("Version", "v1.0.0\nBuild: Android NDK ARM64-v8a\nOpenGL ES 3.0 Rendering Engine"));
+        String abi = (android.os.Build.SUPPORTED_ABIS != null && android.os.Build.SUPPORTED_ABIS.length > 0)
+                ? android.os.Build.SUPPORTED_ABIS[0] : "android";
+        layout.addView(createCard("Version",
+                "v1.1.0\nBuild: Android NDK r30 (5-ABI / 16 KiB, active: " + abi + ")\nOpenGL ES 3.0 Rendering Engine"));
 
         // About OpenSees
         layout.addView(createCard("About OpenSees",
@@ -52,8 +55,9 @@ public class AboutActivity extends AppCompatActivity {
                 "and geotechnical systems.\n\n" +
                 "Developed at the Pacific Earthquake Engineering Research Center (PEER) " +
                 "at the University of California, Berkeley.\n\n" +
-                "Version: 3.8.0\n" +
-                "Interpreters: TCL 8.6 & Python 3.11 (OpenSeesPy)"));
+                "Version: 3.8.0 (Personal Use Only)\n" +
+                "Interpreters: TCL 8.6.19 & Python 3.11.18 (OpenSeesPy + NumPy)\n" +
+                "Solvers & CAD: MUMPS 5.7.3 (METIS/SCOTCH), SuperLU, UMFPACK, ARPACK, OpenBLAS, HDF5, Gmsh 5.0.0 & OCCT 8.0.2 DRAWEXE"));
 
         // License
         layout.addView(createCard("License",

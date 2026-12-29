@@ -3,20 +3,26 @@ package com.diamon.calculo.engine;
 import android.content.Context;
 import android.util.Log;
 
+import com.diamon.calculo.AssetHelper;
+
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Executes OpenSees analysis via TCL and Python binaries.
- * Handles environment setup, process management, and output capture.
+ * Ejecuta OpenSees (Tcl), Python 3.11 (OpenSeesPy + NumPy + Gmsh + MED),
+ * Gmsh 5.0.0 y Open CASCADE DRAWEXE -b directamente desde nativeLibraryDir (W^X).
  */
 public class OpenSeesExecutor {
     private static final String TAG = "OpenSeesExecutor";
+    private final Context appContext;
     private final File workDir;
     private final File nativeLibDir;
     private final int numCores;
@@ -28,36 +34,207 @@ public class OpenSeesExecutor {
     }
 
     public OpenSeesExecutor(Context context) {
-        this.workDir = context.getFilesDir();
-        this.nativeLibDir = new File(context.getApplicationInfo().nativeLibraryDir);
-        this.numCores = Runtime.getRuntime().availableProcessors();
+        this.appContext = context.getApplicationContext();
+        this.workDir = appContext.getFilesDir();
+        this.nativeLibDir = new File(appContext.getApplicationInfo().nativeLibraryDir);
+        this.numCores = Math.max(1, Runtime.getRuntime().availableProcessors());
     }
 
-    /** Execute a single TCL command interactively via stdin */
+    /** Ejecuta un comando Tcl interactivo por stdin en OpenSees. */
     public String executeTclCommand(String tclCommand) {
-        File openSeesBinary = findOpenSeesBinary();
-        if (openSeesBinary == null) {
-            return "Error: OpenSees binary not found";
+        File openSeesBin = findNativeBinary("libOpenSees_bin.so");
+        if (openSeesBin == null) {
+            return "Error: OpenSees binary (libOpenSees_bin.so) not found";
         }
+        return runProcess(
+                Arrays.asList(openSeesBin.getAbsolutePath()),
+                workDir,
+                tclCommand + "\nexit\n",
+                "> " + tclCommand + "\n"
+        );
+    }
 
-        List<String> command = new ArrayList<>();
-        command.add(openSeesBinary.getAbsolutePath());
+    /** Ejecuta un archivo de script Tcl con OpenSees. */
+    public String executeTclScript(String scriptPath) {
+        File openSeesBin = findNativeBinary("libOpenSees_bin.so");
+        if (openSeesBin == null) {
+            return "Error: OpenSees binary (libOpenSees_bin.so) not found";
+        }
+        File scriptFile = resolveScript(scriptPath);
+        if (!scriptFile.exists()) {
+            return "Error: Script not found: " + scriptFile.getAbsolutePath();
+        }
+        return runProcess(
+                Arrays.asList(openSeesBin.getAbsolutePath(), scriptFile.getAbsolutePath()),
+                scriptFile.getParentFile(),
+                null,
+                ""
+        );
+    }
 
+    /** Ejecuta un script Python (OpenSeesPy / NumPy / Gmsh / MED) con Python 3.11. */
+    public String executePythonScript(String scriptPath) {
+        File pythonBin = findNativeBinary("libpython_bin.so");
+        if (pythonBin == null) {
+            return "Error: Python 3.11 binary (libpython_bin.so) not found";
+        }
+        File scriptFile = resolveScript(scriptPath);
+        if (!scriptFile.exists()) {
+            return "Error: Script not found: " + scriptFile.getAbsolutePath();
+        }
+        return runProcess(
+                Arrays.asList(pythonBin.getAbsolutePath(), "-u", scriptFile.getAbsolutePath()),
+                scriptFile.getParentFile(),
+                null,
+                ""
+        );
+    }
+
+    /** Ejecuta comandos arbitrarios en Python 3.11 (ej. -c "...", script.py). */
+    public String executePythonArgs(List<String> args, File cwd) {
+        File pythonBin = findNativeBinary("libpython_bin.so");
+        if (pythonBin == null) {
+            return "Error: Python 3.11 binary (libpython_bin.so) not found";
+        }
+        List<String> cmd = new ArrayList<>();
+        cmd.add(pythonBin.getAbsolutePath());
+        cmd.add("-u");
+        cmd.addAll(args);
+        return runProcess(cmd, cwd != null ? cwd : workDir, null, "");
+    }
+
+    /** Ejecuta Gmsh 5.0.0 CLI con los argumentos indicados. */
+    public String executeGmsh(List<String> args, File cwd) {
+        File gmshBin = findNativeBinary("libgmsh_bin.so");
+        if (gmshBin == null) {
+            return "Error: Gmsh binary (libgmsh_bin.so) not found";
+        }
+        List<String> cmd = new ArrayList<>();
+        cmd.add(gmshBin.getAbsolutePath());
+        cmd.addAll(args);
+        return runProcess(cmd, cwd != null ? cwd : workDir, null, "");
+    }
+
+    /** Ejecuta Open CASCADE DRAWEXE -b en modo headless (Tcl sin Tk/X11). */
+    public String executeDrawScriptContent(String drawScript, File cwd) {
+        File drawBin = findNativeBinary("libDRAWEXE_bin.so");
+        if (drawBin == null) {
+            return "Error: DRAWEXE binary (libDRAWEXE_bin.so) not found";
+        }
+        File dir = cwd != null ? cwd : workDir;
+        try {
+            File tmpTcl = new File(dir, "temp_draw.tcl");
+            try (FileWriter writer = new FileWriter(tmpTcl)) {
+                writer.write(drawScript);
+            }
+            return runProcess(
+                    Arrays.asList(drawBin.getAbsolutePath(), "-b", "-f", tmpTcl.getAbsolutePath()),
+                    dir,
+                    null,
+                    ""
+            );
+        } catch (Exception e) {
+            return "Error running DRAWEXE: " + e.getMessage();
+        }
+    }
+
+    public String executeDrawArgs(List<String> args, File cwd) {
+        File drawBin = findNativeBinary("libDRAWEXE_bin.so");
+        if (drawBin == null) {
+            return "Error: DRAWEXE binary (libDRAWEXE_bin.so) not found";
+        }
+        List<String> cmd = new ArrayList<>();
+        cmd.add(drawBin.getAbsolutePath());
+        if (args.isEmpty() || !"-b".equals(args.get(0))) {
+            cmd.add("-b");
+        }
+        cmd.addAll(args);
+        return runProcess(cmd, cwd != null ? cwd : workDir, null, "");
+    }
+
+    /** Ejecuta comando Tcl de forma asíncrona con callbacks. */
+    public void executeTclCommandAsync(final String tclCommand, final OnExecutionListener listener) {
+        new Thread(() -> {
+            File openSeesBin = findNativeBinary("libOpenSees_bin.so");
+            if (openSeesBin == null) {
+                if (listener != null) listener.onError("OpenSees binary not found");
+                return;
+            }
+            try {
+                ProcessBuilder pb = new ProcessBuilder(openSeesBin.getAbsolutePath());
+                pb.directory(workDir);
+                pb.redirectErrorStream(true);
+                setupEnvironment(pb.environment());
+
+                Process process = pb.start();
+                try (OutputStream out = process.getOutputStream()) {
+                    out.write((tclCommand + "\nexit\n").getBytes(StandardCharsets.UTF_8));
+                    out.flush();
+                }
+
+                StringBuilder fullOutput = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        fullOutput.append(line).append("\n");
+                        if (listener != null) listener.onOutput(line);
+                    }
+                }
+                int exitCode = process.waitFor();
+                if (listener != null) listener.onComplete(exitCode, fullOutput.toString());
+            } catch (Exception e) {
+                Log.e(TAG, "Async error: " + e.getMessage(), e);
+                if (listener != null) listener.onError(e.getMessage());
+            }
+        }).start();
+    }
+
+    /** Escribe contenido de script Tcl temporal y lo ejecuta. */
+    public String executeTclScriptContent(String scriptContent) {
+        try {
+            File tempScript = new File(workDir, "temp_analysis.tcl");
+            try (FileWriter writer = new FileWriter(tempScript)) {
+                writer.write(scriptContent);
+            }
+            return executeTclScript(tempScript.getAbsolutePath());
+        } catch (Exception e) {
+            return "Error writing temp script: " + e.getMessage();
+        }
+    }
+
+    /** Escribe contenido de script Python temporal y lo ejecuta. */
+    public String executePyScriptContent(String scriptContent) {
+        try {
+            File tempScript = new File(workDir, "temp_analysis.py");
+            try (FileWriter writer = new FileWriter(tempScript)) {
+                writer.write(scriptContent);
+            }
+            return executePythonScript(tempScript.getAbsolutePath());
+        } catch (Exception e) {
+            return "Error writing temp script: " + e.getMessage();
+        }
+    }
+
+    private String runProcess(List<String> command, File dir, String stdinData, String prefix) {
+        AssetHelper.ensureRuntimeReady(appContext);
         try {
             ProcessBuilder pb = new ProcessBuilder(command);
-            pb.directory(workDir);
+            pb.directory(dir != null ? dir : workDir);
             pb.redirectErrorStream(true);
             setupEnvironment(pb.environment());
 
             Process process = pb.start();
-
-            java.io.OutputStream out = process.getOutputStream();
-            out.write((tclCommand + "\nexit\n").getBytes());
-            out.flush();
-            out.close();
+            if (stdinData != null) {
+                try (OutputStream out = process.getOutputStream()) {
+                    out.write(stdinData.getBytes(StandardCharsets.UTF_8));
+                    out.flush();
+                }
+            }
 
             StringBuilder output = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     output.append(line).append("\n");
@@ -66,228 +243,83 @@ public class OpenSeesExecutor {
 
             int exitCode = process.waitFor();
             String result = output.toString().trim();
-            StringBuilder fullLog = new StringBuilder();
-            fullLog.append("> ").append(tclCommand).append("\n");
+            StringBuilder full = new StringBuilder();
+            if (prefix != null && !prefix.isEmpty()) {
+                full.append(prefix);
+            }
             if (!result.isEmpty()) {
-                fullLog.append(result).append("\n");
+                full.append(result).append("\n");
             }
-            fullLog.append("Exit code: ").append(exitCode);
-            return fullLog.toString().trim();
-
+            full.append("Exit code: ").append(exitCode);
+            return full.toString().trim();
         } catch (Exception e) {
-            Log.e(TAG, "Error executing OpenSees: " + e.getMessage());
+            Log.e(TAG, "Error executing " + command.get(0) + ": " + e.getMessage(), e);
             return "Error: " + e.getMessage();
         }
     }
 
-    /** Execute a TCL script file */
-    public String executeTclScript(String scriptPath) {
-        File openSeesBinary = findOpenSeesBinary();
-        if (openSeesBinary == null) {
-            return "Error: OpenSees binary not found";
-        }
-
+    private File resolveScript(String scriptPath) {
         File scriptFile = new File(scriptPath);
         if (!scriptFile.isAbsolute()) {
             scriptFile = new File(workDir, scriptPath);
         }
-        if (!scriptFile.exists()) {
-            return "Error: Script not found: " + scriptFile.getAbsolutePath();
-        }
-
-        List<String> command = new ArrayList<>();
-        command.add(openSeesBinary.getAbsolutePath());
-        command.add(scriptFile.getAbsolutePath());
-
-        try {
-            ProcessBuilder pb = new ProcessBuilder(command);
-            pb.directory(scriptFile.getParentFile());
-            pb.redirectErrorStream(true);
-            setupEnvironment(pb.environment());
-
-            Process process = pb.start();
-
-            StringBuilder output = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    output.append(line).append("\n");
-                }
-            }
-
-            int exitCode = process.waitFor();
-            return output.toString().trim() + "\nExit code: " + exitCode;
-
-        } catch (Exception e) {
-            Log.e(TAG, "Error executing TCL script: " + e.getMessage());
-            return "Error: " + e.getMessage();
-        }
+        return scriptFile;
     }
 
-    /** Execute a Python/OpenSeesPy script file */
-    public String executePythonScript(String scriptPath) {
-        File scriptFile = new File(scriptPath);
-        if (!scriptFile.isAbsolute()) {
-            scriptFile = new File(workDir, scriptPath);
+    private File findNativeBinary(String name) {
+        File bin = new File(nativeLibDir, name);
+        if (bin.isFile()) {
+            return bin;
         }
-        if (!scriptFile.exists()) {
-            return "Error: Script not found: " + scriptFile.getAbsolutePath();
-        }
-
-        // Find python binary
-        File pythonBin = new File(nativeLibDir, "libpython3_11.so");
-        if (!pythonBin.exists()) {
-            // Try system python
-            pythonBin = new File("/usr/bin/python3");
-        }
-
-        List<String> command = new ArrayList<>();
-        command.add(pythonBin.getAbsolutePath());
-        command.add(scriptFile.getAbsolutePath());
-
-        try {
-            ProcessBuilder pb = new ProcessBuilder(command);
-            pb.directory(scriptFile.getParentFile());
-            pb.redirectErrorStream(true);
-            setupEnvironment(pb.environment());
-
-            Process process = pb.start();
-
-            StringBuilder output = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    output.append(line).append("\n");
-                }
-            }
-
-            int exitCode = process.waitFor();
-            return output.toString().trim() + "\nExit code: " + exitCode;
-
-        } catch (Exception e) {
-            Log.e(TAG, "Error executing Python script: " + e.getMessage());
-            return "Error: " + e.getMessage();
-        }
-    }
-
-    /** Execute TCL command asynchronously with listener callbacks */
-    public void executeTclCommandAsync(final String tclCommand, final OnExecutionListener listener) {
-        new Thread(() -> {
-            File openSeesBinary = findOpenSeesBinary();
-            if (openSeesBinary == null) {
-                if (listener != null) listener.onError("OpenSees binary not found");
-                return;
-            }
-
-            List<String> command = new ArrayList<>();
-            command.add(openSeesBinary.getAbsolutePath());
-
-            try {
-                ProcessBuilder pb = new ProcessBuilder(command);
-                pb.directory(workDir);
-                pb.redirectErrorStream(true);
-                setupEnvironment(pb.environment());
-
-                Process process = pb.start();
-
-                java.io.OutputStream out = process.getOutputStream();
-                out.write((tclCommand + "\nexit\n").getBytes());
-                out.flush();
-                out.close();
-
-                StringBuilder fullOutput = new StringBuilder();
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        fullOutput.append(line).append("\n");
-                        if (listener != null) listener.onOutput(line);
-                    }
-                }
-
-                int exitCode = process.waitFor();
-                if (listener != null) listener.onComplete(exitCode, fullOutput.toString());
-
-            } catch (Exception e) {
-                Log.e(TAG, "Async error: " + e.getMessage());
-                if (listener != null) listener.onError(e.getMessage());
-            }
-        }).start();
-    }
-
-    /** Write script content to a temporary file and execute it */
-    public String executeTclScriptContent(String scriptContent) {
-        try {
-            File tempScript = new File(workDir, "temp_analysis.tcl");
-            FileWriter writer = new FileWriter(tempScript);
-            writer.write(scriptContent);
-            writer.close();
-            return executeTclScript(tempScript.getAbsolutePath());
-        } catch (Exception e) {
-            return "Error writing temp script: " + e.getMessage();
-        }
-    }
-
-    public String executePyScriptContent(String scriptContent) {
-        try {
-            File tempScript = new File(workDir, "temp_analysis.py");
-            FileWriter writer = new FileWriter(tempScript);
-            writer.write(scriptContent);
-            writer.close();
-            return executePythonScript(tempScript.getAbsolutePath());
-        } catch (Exception e) {
-            return "Error writing temp script: " + e.getMessage();
-        }
-    }
-
-    private File findOpenSeesBinary() {
-        // Try jniLibs location first
-        File binary = new File(nativeLibDir, "libOpenSees.so");
-        if (binary.exists()) return binary;
-
-        // Try usr/bin symlink
-        binary = new File(workDir, "usr/bin/OpenSees");
-        if (binary.exists()) return binary;
-
-        // Try libopensees_cli.so
-        binary = new File(nativeLibDir, "libopensees_cli.so");
-        if (binary.exists()) return binary;
-
-        Log.e(TAG, "OpenSees binary not found in any expected location");
+        Log.e(TAG, "Native binary not found: " + bin.getAbsolutePath());
         return null;
     }
 
     private void setupEnvironment(Map<String, String> env) {
-        // Multi-threading for solver
-        String cores = String.valueOf(numCores);
+        String cores = String.valueOf(Math.min(numCores, 4));
         env.put("OMP_NUM_THREADS", cores);
-        env.put("OPENBLAS_NUM_THREADS", "1"); // Limit threads to avoid OpenBLAS crashes
-        env.put("OPENBLAS_CORETYPE", "CORTEXA53"); // Safest ARMV8 fallback to prevent SIGILL
-        env.put("MKL_NUM_THREADS", cores);
+        env.put("OPENBLAS_NUM_THREADS", "1");
         env.put("OMP_STACKSIZE", "4M");
 
-        // TCL library path
-        File tclLib = new File(workDir, "usr/lib/tcl8.6");
-        if (tclLib.exists()) {
-            env.put("TCL_LIBRARY", tclLib.getAbsolutePath());
-        }
+        File runtimeDir = AssetHelper.getRuntimeDir(appContext);
+        File tclLib = AssetHelper.getTclLibDir(appContext);
+        File pyZip = AssetHelper.getPythonZip(appContext);
+        File sysZip = AssetHelper.getSysconfigZip(appContext);
+        File sitePackages = AssetHelper.getSitePackagesDir(appContext);
+        File drawRes = AssetHelper.getDrawResourcesDir(appContext);
+        File casRoot = AssetHelper.getCasRootDir(appContext);
 
-        // Library paths
-        String usrLib = new File(workDir, "usr/lib").getAbsolutePath();
-        String ldPath = usrLib + ":" + nativeLibDir.getAbsolutePath();
+        // Bibliotecas nativas Android (W^X en nativeLibraryDir)
+        String libDir = nativeLibDir.getAbsolutePath();
         String existingLd = env.get("LD_LIBRARY_PATH");
-        if (existingLd != null && !existingLd.isEmpty()) {
-            ldPath += ":" + existingLd;
+        env.put("LD_LIBRARY_PATH",
+                existingLd != null && !existingLd.isEmpty() ? libDir + ":" + existingLd : libDir);
+        env.put("ANDROID_NATIVE_LIB_DIR", libDir);
+
+        // Tcl 8.6.19
+        env.put("TCL_LIBRARY", tclLib.getAbsolutePath());
+
+        // Open CASCADE DRAWEXE -b headless
+        env.put("CASROOT", casRoot.getAbsolutePath());
+        env.put("CSF_DrawPluginDefaults", drawRes.getAbsolutePath());
+        env.put("CSF_DrawDefaults", drawRes.getAbsolutePath());
+
+        // Python 3.11 + OpenSeesPy + NumPy + Gmsh + MED
+        env.put("PYTHONHOME", runtimeDir.getAbsolutePath());
+        env.put("PYTHONDONTWRITEBYTECODE", "1");
+        env.put("PYTHONUTF8", "1");
+        StringBuilder pyPath = new StringBuilder();
+        pyPath.append(pyZip.getAbsolutePath());
+        if (sysZip.isFile()) {
+            pyPath.append(":").append(sysZip.getAbsolutePath());
         }
-        env.put("LD_LIBRARY_PATH", ldPath);
+        pyPath.append(":").append(sitePackages.getAbsolutePath());
+        env.put("PYTHONPATH", pyPath.toString());
 
-        // Python path for opensees.so
-        env.put("PYTHONPATH", usrLib + ":" + nativeLibDir.getAbsolutePath());
-
-        // PATH
-        String binPath = new File(workDir, "usr/bin").getAbsolutePath();
+        env.put("HOME", workDir.getAbsolutePath());
+        env.put("TMPDIR", appContext.getCacheDir().getAbsolutePath());
         String path = env.get("PATH");
-        env.put("PATH", binPath + ":" + nativeLibDir.getAbsolutePath() +
-                (path != null ? ":" + path : ""));
+        env.put("PATH", libDir + (path != null && !path.isEmpty() ? ":" + path : ""));
     }
 
     public File getWorkDir() {
