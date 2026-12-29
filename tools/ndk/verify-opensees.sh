@@ -81,12 +81,12 @@ TCL
 
 echo "=== [$abi] OpenSees Tcl (OMP_NUM_THREADS=1) ==="
 TCL_LIBRARY="$prefix/lib/tcl8.6" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  bash "$tools_dir/run-android.sh" "$abi" "$prefix/bin/OpenSees" "$tmp/cantilever.tcl" | tee "$tmp/tcl1.out"
+  bash "$tools_dir/run-android.sh" "$abi" "$prefix/bin/OpenSees" "$tmp/cantilever.tcl" 2>&1 | tee "$tmp/tcl1.out"
 grep -F "TCL_VERIFY_OK" "$tmp/tcl1.out" >/dev/null
 
 echo "=== [$abi] OpenSees Tcl (OMP_NUM_THREADS=4) ==="
 TCL_LIBRARY="$prefix/lib/tcl8.6" OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 \
-  bash "$tools_dir/run-android.sh" "$abi" "$prefix/bin/OpenSees" "$tmp/cantilever.tcl" | tee "$tmp/tcl4.out"
+  bash "$tools_dir/run-android.sh" "$abi" "$prefix/bin/OpenSees" "$tmp/cantilever.tcl" 2>&1 | tee "$tmp/tcl4.out"
 grep -F "TCL_VERIFY_OK" "$tmp/tcl4.out" >/dev/null
 
 # 2. Prueba analítica Python (OpenSeesPy + alias openseespy.opensees + MUMPS + ARPACK modal + NumPy + Gmsh OCCT)
@@ -148,17 +148,19 @@ ops.node(3, 0.0, 3.0)
 ops.node(4, 4.0, 3.0)
 ops.fix(1, 1, 1, 1)
 ops.fix(2, 1, 1, 1)
-ops.mass(3, 10.0, 10.0, 0.0)
-ops.mass(4, 10.0, 10.0, 0.0)
+ops.mass(3, 10.0, 10.0, 1.0)
+ops.mass(4, 10.0, 10.0, 1.0)
 ops.geomTransf("Linear", 1)
 ops.element("elasticBeamColumn", 1, 1, 3, 0.04, 2.0e8, 5.33e-4, 1)
 ops.element("elasticBeamColumn", 2, 2, 4, 0.04, 2.0e8, 5.33e-4, 1)
 ops.element("elasticBeamColumn", 3, 3, 4, 0.04, 2.0e8, 5.33e-4, 1)
-evs = ops.eigen(3)
-assert len(evs) == 3 and all(ev > 0.0 for ev in evs), f"Invalid eigenvalues: {evs}"
-# Comparar con rigidez lateral de pórtico simétrico (modo 1 lateral: omega1^2 ~ k_lat / 20)
-T1 = 2.0 * math.pi / math.sqrt(evs[0])
-print(f"PY  MODAL ARPACK: evs={[round(x, 6) for x in evs]} T1={T1:.6f} s")
+evs_arpack = ops.eigen(3)
+evs_lapack = ops.eigen("-fullGenLapack", 3)
+assert len(evs_arpack) == 3 and all(ev > 0.0 for ev in evs_arpack), f"Invalid ARPACK eigenvalues: {evs_arpack}"
+rel_modal = max(abs(a - b) / b for a, b in zip(evs_arpack, evs_lapack))
+assert rel_modal < 1e-10, f"ARPACK vs LAPACK mismatch: {evs_arpack} vs {evs_lapack}"
+T1 = 2.0 * math.pi / math.sqrt(evs_arpack[0])
+print(f"PY  MODAL ARPACK==LAPACK: evs={[round(x, 6) for x in evs_arpack]} rel_diff={rel_modal:.3e} T1={T1:.6f} s")
 
 # C. Verificar NumPy (OpenBLAS) + Gmsh 5.0.0 OCCT en el mismo proceso Python
 A = np.array([[4.0, 1.0], [1.0, 3.0]])
@@ -189,12 +191,12 @@ py_env=(
 
 echo "=== [$abi] OpenSeesPy (OMP_NUM_THREADS=1) ==="
 env "${py_env[@]}" OMP_NUM_THREADS=1 \
-  bash "$tools_dir/run-android.sh" "$abi" "$prefix/bin/python3.11" "$tmp/verify_py.py" | tee "$tmp/py1.out"
+  bash "$tools_dir/run-android.sh" "$abi" "$prefix/bin/python3.11" "$tmp/verify_py.py" 2>&1 | tee "$tmp/py1.out"
 grep -F "PY_VERIFY_OK" "$tmp/py1.out" >/dev/null
 
 echo "=== [$abi] OpenSeesPy (OMP_NUM_THREADS=4) ==="
 env "${py_env[@]}" OMP_NUM_THREADS=4 \
-  bash "$tools_dir/run-android.sh" "$abi" "$prefix/bin/python3.11" "$tmp/verify_py.py" | tee "$tmp/py4.out"
+  bash "$tools_dir/run-android.sh" "$abi" "$prefix/bin/python3.11" "$tmp/verify_py.py" 2>&1 | tee "$tmp/py4.out"
 grep -F "PY_VERIFY_OK" "$tmp/py4.out" >/dev/null
 
 echo "=== [$abi] VERIFICACIÓN OPENSEES COMPLETADA ==="

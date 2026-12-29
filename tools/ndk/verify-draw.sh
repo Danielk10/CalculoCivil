@@ -64,7 +64,7 @@ env \
   CSF_DrawPluginDefaults="$draw_res" \
   CSF_DrawDefaults="$draw_res" \
   TCL_LIBRARY="$prefix/lib/tcl8.6" \
-  bash "$tools_dir/run-android.sh" "$abi" "$draw_bin" -b -f "$tmp/test_draw.tcl" | tee "$tmp/draw.out"
+  bash "$tools_dir/run-android.sh" "$abi" "$draw_bin" -b -f "$tmp/test_draw.tcl" 2>&1 | tee "$tmp/draw.out"
 
 grep -F "DRAW_BREP_OK" "$tmp/draw.out" >/dev/null
 grep -F "DRAW_IGES_SEW_OK" "$tmp/draw.out" >/dev/null
@@ -77,6 +77,6 @@ SetFactory("OpenCASCADE");
 Merge "$tmp/sewn.brep";
 Mesh.MeshSizeMax = 4.0;
 EOF
-bash "$tools_dir/run-android.sh" "$abi" "$prefix/bin/gmsh" "$tmp/mesh.geo" -3 -format msh2 -o "$tmp/sewn.msh" | tee "$tmp/gmsh.out"
+bash "$tools_dir/run-android.sh" "$abi" "$prefix/bin/gmsh" "$tmp/mesh.geo" -3 -format msh2 -o "$tmp/sewn.msh" 2>&1 | tee "$tmp/gmsh.out"
 test -s "$tmp/sewn.msh"
 echo "=== [$abi] DRAWEXE -b HEADLESS + GMSH VERIFICADO OK ==="
