@@ -135,42 +135,40 @@ Si en el futuro deseo distribuir APKs o monetizar este proyecto, contactaré a:
 
 ## 🛠️ Especificaciones Técnicas y Versiones
 
-El proyecto está configurado con las siguientes versiones de Android y herramientas de compilación:
+El proyecto está configurado para las cinco arquitecturas Android (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` en API 24 y `riscv64` en API 37), manteniendo el APK `arm64-v8a` únicamente en `$HOME` para uso personal:
 
-*   **SDK de Compilación (Compile SDK):** API 37 (Android 15+)
-*   **SDK Objetivo (Target SDK):** API 37
-*   **SDK Mínimo (Min SDK):** API 23 (Android 6.0 Marshmallow+)
-*   **Versión de NDK:** `30.0.14904198`
-*   **Versión de CMake:** `4.1.2`
-*   **Versión de Gradle:** `9.5.1` (con Android Gradle Plugin 9.2.1)
-*   **Alineación de Página ELF:** `16 KB` (Alineación requerida para Android 15+)
+*   **SDK de Compilación / Objetivo:** API 37 (`build-tools 37.0.0`)
+*   **SDK Mínimo:** API 24 (API 37 para `riscv64`)
+*   **NDK:** `30.0.16248370` (NDK r30 estable)
+*   **Gradle / AGP / JDK:** Gradle `9.9.1`, AGP `9.5.1`, JDK 21, CMake `4.1.2`
+*   **Alineación de Página ELF:** `16 KiB` en todos los segmentos `PT_LOAD`, SONAME sin versión, sin `RPATH/RUNPATH`, sin Termux ni X11/Tk
+*   **Motor y Dependencias:** OpenSees `v3.8.0` (binario Tcl `8.6.19` + OpenSeesPy en Python `3.11.18` + NumPy `1.26.4`), MUMPS `5.7.3` secuencial (METIS `5.1.0` + SCOTCH `7.0.4` + PORD), SuperLU, UMFPACK, ARPACK, OpenBLAS `0.3.34`, HDF5 `1.14.6` (`_H5DRM`), Eigen `3.4.1`, Open CASCADE `8.0.2` con `DRAWEXE -b` headless (`-DBUILD_MODULE_Draw=ON -DUSE_TK=OFF`), Gmsh `5.0.0`, y `libgfortran.so`/`libgomp.so` únicas (sin `libomp.so`)
 *   **Nombre de Paquete (Package Name):** `com.diamon.calculo`
-*   **Nombre de la Librería Nativa:** `libcalculocivil.so` (Cargada como `System.loadLibrary("calculocivil")`)
 
 ---
 
-## 📂 Estructura Principal del Proyecto
+## ⚡ Caché Privada de Dependencias Base (sin recompilar tras reinicios)
 
-*   **[app/](app)**: Código fuente de la aplicación Android (Java, JNI, CMake).
-*   **[app/src/main/jniLibs/arm64-v8a/](app/src/main/jniLibs/arm64-v8a)**: Librerías binarias nativas empaquetadas con el prefijo `lib` y extensión `.so`.
-*   **[app/src/main/cpp/include/](app/src/main/cpp/include)**: Cabeceras C/C++ de desarrollo (Eigen3, HDF5, OpenBLAS, Tcl/Tk, libaec) integradas en CMake.
-*   **[app/src/main/assets/](app/src/main/assets)**: Archivos de runtime ligero (scripts Tcl/Tk, pkgconfig).
-*   **[fake_root/](fake_root)**: Estructura simulada original de archivos para referencia exacta de rutas.
+Para evitar recompilar la pila compartida (`include/`, `lib/`, `bin/`, `share/`) y las herramientas de host/Bionic cuando se limpia `/tmp`, los prefijos compilados base open-source se guardan y restauran con verificación SHA-256 desde el repositorio privado `Danielk10/cae-android-ndk-cache` (release `ndk30-base-v1`). **La caché excluye estrictamente binarios de OpenSees, APK, AAB y claves de firma.**
+
+```bash
+export CAE_BUILD_ROOT=/tmp/cae-android
+bash tools/ndk/cache.sh restore-all           # restaura host, bionic y prefijos base
+bash tools/ndk/cache.sh save-prefix arm64-v8a # guarda prefijo base (sin OpenSees)
+bash tools/ndk/cache.sh save-host             # guarda host/py311, host/gcc16 y bionic/
+```
 
 ---
 
-## 📜 Scripts de Compilación Personalizados
+## 📜 Recetas NDK Reproducibles (`tools/ndk/`)
 
-El repositorio incluye los siguientes scripts de automatización de compilación:
+Todas las compilaciones desde fuente con revisiones y SHA-256 fijados viven en [`tools/ndk/`](tools/ndk/):
 
-*   **[`setup-sdk.sh`](setup-sdk.sh)**: Descarga e instala automáticamente el SDK de Android, NDK `30.0.14904198`, CMake `4.1.2`, licencias y genera `local.properties`.
-*   **[`build_eigen_custom.sh`](build_eigen_custom.sh)**: Descarga Eigen 3.4.0, instala cabeceras e incluye la plantilla `eigen3.pc`.
-*   **[`build_libaec_custom.sh`](build_libaec_custom.sh)**: Compila e instala `libaec.so` y `libsz.so` (SZIP) con alineación a 16KB.
-*   **[`build_openblas_custom.sh`](build_openblas_custom.sh)**: Compila OpenBLAS optimizado para `ARMV8` con soporte LAPACK y alineación a 16KB.
-*   **[`build_tcl_custom.sh`](build_tcl_custom.sh)**: Compila Tcl 8.6 (`libtcl8_6.so`), instala scripts runtime y ajusta `tclConfig.sh`.
-*   **[`build_tk_custom.sh`](build_tk_custom.sh)**: Compila Tk 8.6 (`libtk8_6.so`) con integración X11 y cabeceras privadas.
-*   **[`build_hdf5_custom.sh`](build_hdf5_custom.sh)**: Compila HDF5 (`libhdf5.so`) con soporte C++, Fortran, SZIP y Zlib.
-*   **[`build_opensees_custom.sh`](build_opensees_custom.sh)**: Aplica parches de compatibilidad Clang/Tcl 8.6 (`TCL_Char`), compila `libOpenSees.so` y el módulo Python `opensees.so`.
+*   [`tools/ndk/prepare.sh`](tools/ndk/prepare.sh) y [`tools/ndk/sources.lock`](tools/ndk/sources.lock): descarga y verificación SHA-256 de las fuentes y `gfortran-16`.
+*   [`tools/ndk/build-native.sh`](tools/ndk/build-native.sh): orquestador por ABI (`arm64-v8a`, `x86_64`, `armeabi-v7a`, `x86`, `riscv64`).
+*   [`tools/ndk/tcl.sh`](tools/ndk/tcl.sh), [`tools/ndk/eigen.sh`](tools/ndk/eigen.sh), [`tools/ndk/opensees.sh`](tools/ndk/opensees.sh) y [`tools/ndk/patches/opensees-android.patch`](tools/ndk/patches/opensees-android.patch): compilación de Tcl `8.6.19` (sin X11/Tk), Eigen `3.4.1` y OpenSees `v3.8.0` (Tcl + OpenSeesPy + MUMPS secuencial).
+*   [`tools/ndk/verify-opensees.sh`](tools/ndk/verify-opensees.sh): validación analítica en QEMU Android (Tcl, OpenSeesPy, MUMPS METIS/SCOTCH, SuperLU, UmfPack, BandGeneral, ARPACK modal, NumPy y Gmsh OCCT en 1 y 4 hilos OpenMP).
+*   [`tools/ndk/cache.sh`](tools/ndk/cache.sh): respaldo y restauración en el repo privado de caché.
 
 ---
 
