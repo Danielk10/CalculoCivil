@@ -301,6 +301,9 @@ public class OpenSeesExecutor {
 
         // Open CASCADE DRAWEXE -b headless
         env.put("CASROOT", casRoot.getAbsolutePath());
+        env.put("CSF_OCCTResourcePath", new File(casRoot, "resources").getAbsolutePath());
+        env.put("DRAWHOME", drawRes.getAbsolutePath());
+        env.put("DRAWDEFAULT", new File(drawRes, "DrawDefault").getAbsolutePath());
         env.put("CSF_DrawPluginDefaults", drawRes.getAbsolutePath());
         env.put("CSF_DrawDefaults", drawRes.getAbsolutePath());
 
