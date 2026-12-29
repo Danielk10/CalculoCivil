@@ -451,6 +451,60 @@
                                 android:textSize="16sp"
                                 android:textStyle="bold" />
 
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:layout_marginTop="8dp">
+
+                                <Button
+                                    android:id="@+id/btnSampleTcl"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/btn_sample_tcl"
+                                    android:backgroundTint="@color/surface_dark"
+                                    android:textColor="@color/accent_blue"
+                                    android:layout_marginEnd="4dp"
+                                    android:padding="4dp"
+                                    android:textSize="10sp" />
+
+                                <Button
+                                    android:id="@+id/btnSamplePy"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/btn_sample_py"
+                                    android:backgroundTint="@color/surface_dark"
+                                    android:textColor="@color/accent_green"
+                                    android:layout_marginEnd="4dp"
+                                    android:padding="4dp"
+                                    android:textSize="10sp" />
+
+                                <Button
+                                    android:id="@+id/btnSampleMumps"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/btn_sample_mumps"
+                                    android:backgroundTint="@color/surface_dark"
+                                    android:textColor="@color/accent_orange"
+                                    android:layout_marginEnd="4dp"
+                                    android:padding="4dp"
+                                    android:textSize="10sp" />
+
+                                <Button
+                                    android:id="@+id/btnSampleDraw"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/btn_sample_draw"
+                                    android:backgroundTint="@color/surface_dark"
+                                    android:textColor="@color/purple_500"
+                                    android:padding="4dp"
+                                    android:textSize="10sp" />
+                            </LinearLayout>
+
                             <EditText
                                 android:id="@+id/etScriptEditor"
                                 android:layout_width="match_parent"
@@ -481,7 +535,7 @@
                                     android:text="@string/btn_run_tcl"
                                     android:backgroundTint="@color/accent_blue"
                                     android:layout_marginEnd="4dp"
-                                    android:textSize="12sp" />
+                                    android:textSize="11sp" />
 
                                 <Button
                                     android:id="@+id/btnRunPython"
@@ -491,7 +545,23 @@
                                     android:text="@string/btn_run_python"
                                     android:backgroundTint="@color/accent_green"
                                     android:layout_marginEnd="4dp"
-                                    android:textSize="12sp" />
+                                    android:textSize="11sp" />
+
+                                <Button
+                                    android:id="@+id/btnRunDraw"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/btn_run_draw"
+                                    android:backgroundTint="@color/purple_500"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal"
+                                android:layout_marginTop="4dp">
 
                                 <Button
                                     android:id="@+id/btnImport"
@@ -674,11 +744,64 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
+                <!-- Quick test toolbar -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:background="@color/card_bg_dark"
+                    android:padding="4dp">
+
+                    <Button
+                        android:id="@+id/btnTermTestTcl"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Test TCL"
+                        android:textSize="10sp"
+                        android:padding="4dp"
+                        android:backgroundTint="@color/accent_blue"
+                        android:layout_marginEnd="4dp" />
+
+                    <Button
+                        android:id="@+id/btnTermTestPy"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Test Python"
+                        android:textSize="10sp"
+                        android:padding="4dp"
+                        android:backgroundTint="@color/accent_green"
+                        android:layout_marginEnd="4dp" />
+
+                    <Button
+                        android:id="@+id/btnTermTestMumps"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Test MUMPS"
+                        android:textSize="10sp"
+                        android:padding="4dp"
+                        android:backgroundTint="@color/accent_orange"
+                        android:layout_marginEnd="4dp" />
+
+                    <Button
+                        android:id="@+id/btnTermTestDraw"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Test DRAW"
+                        android:textSize="10sp"
+                        android:padding="4dp"
+                        android:backgroundTint="@color/purple_500" />
+                </LinearLayout>
+
                 <!-- Terminal Container -->
                 <FrameLayout
                     android:id="@+id/containerTerminal"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent" />
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
             </LinearLayout>
 
         </FrameLayout>

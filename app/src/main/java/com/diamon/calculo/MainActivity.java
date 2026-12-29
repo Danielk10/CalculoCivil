@@ -175,13 +175,33 @@ public class MainActivity extends AppCompatActivity {
         // Apply Load button
         binding.btnApplyLoad.setOnClickListener(v -> applyLoad());
 
+        // Script editor example presets
+        binding.btnSampleTcl.setOnClickListener(v -> {
+            binding.etScriptEditor.setText(getSampleTclScript());
+            Toast.makeText(this, "Ejemplo TCL cargado", Toast.LENGTH_SHORT).show();
+        });
+        binding.btnSamplePy.setOnClickListener(v -> {
+            binding.etScriptEditor.setText(getSamplePythonScript());
+            Toast.makeText(this, "Ejemplo Python (OpenSeesPy + Gmsh) cargado", Toast.LENGTH_SHORT).show();
+        });
+        binding.btnSampleMumps.setOnClickListener(v -> {
+            binding.etScriptEditor.setText(getSampleMumpsPythonScript());
+            Toast.makeText(this, "Ejemplo Python MUMPS (METIS/SCOTCH) cargado", Toast.LENGTH_SHORT).show();
+        });
+        binding.btnSampleDraw.setOnClickListener(v -> {
+            binding.etScriptEditor.setText(getSampleDrawScript());
+            Toast.makeText(this, "Ejemplo OCCT DRAWEXE -b cargado", Toast.LENGTH_SHORT).show();
+        });
+
         // Script editor buttons
         binding.btnRunTcl.setOnClickListener(v -> runScriptFromEditor("tcl"));
         binding.btnRunPython.setOnClickListener(v -> runScriptFromEditor("py"));
+        binding.btnRunDraw.setOnClickListener(v -> runScriptFromEditor("draw"));
         binding.btnImport.setOnClickListener(v -> filePickerLauncher.launch(new String[]{"*/*"}));
         binding.btnExport.setOnClickListener(v -> exportScriptToFile());
 
-        // Internal scroll for Script Editor
+        // Internal scroll for Script Editor & Output
+        binding.tvScriptOutput.setMovementMethod(new android.text.method.ScrollingMovementMethod());
         binding.etScriptEditor.setOnTouchListener((v, event) -> {
             if (v.hasFocus()) {
                 v.getParent().requestDisallowInterceptTouchEvent(true);
@@ -296,6 +316,8 @@ public class MainActivity extends AppCompatActivity {
             String result;
             if ("tcl".equals(type)) {
                 result = openSeesExecutor.executeTclScriptContent(script);
+            } else if ("draw".equals(type)) {
+                result = openSeesExecutor.executeDrawScriptContent(script, openSeesExecutor.getWorkDir());
             } else {
                 result = openSeesExecutor.executePyScriptContent(script);
             }
@@ -429,6 +451,28 @@ public class MainActivity extends AppCompatActivity {
         });
 
         binding.containerTerminal.addView(terminalView);
+
+        binding.btnTermTestTcl.setOnClickListener(v -> runTerminalQuickCommand("run-test-tcl"));
+        binding.btnTermTestPy.setOnClickListener(v -> runTerminalQuickCommand("run-test-py"));
+        binding.btnTermTestMumps.setOnClickListener(v -> runTerminalQuickCommand("run-test-mumps"));
+        binding.btnTermTestDraw.setOnClickListener(v -> runTerminalQuickCommand("run-test-draw"));
+    }
+
+    private void runTerminalQuickCommand(String command) {
+        if (terminalView == null || commandParser == null) return;
+        terminalView.appendOutput("ops@opensees:~$ " + command);
+        executor.execute(() -> {
+            TerminalCommandParser.CommandResult result = commandParser.execute(command);
+            mainHandler.post(() -> {
+                if (result.isClear) {
+                    terminalView.clearOutput();
+                } else if (result.success) {
+                    terminalView.appendOutput(result.output);
+                } else {
+                    terminalView.appendError(result.output);
+                }
+            });
+        });
     }
 
     // ==================== PDF EXPORT ====================
@@ -555,7 +599,11 @@ public class MainActivity extends AppCompatActivity {
         updateElementList();
         
         // Preload script
-        String sampleTcl = "# Simple Portal Frame\n" +
+        binding.etScriptEditor.setText(getSampleTclScript());
+    }
+
+    private String getSampleTclScript() {
+        return "# Simple Portal Frame (OpenSees TCL)\n" +
                 "wipe\n" +
                 "model BasicBuilder -ndm 2 -ndf 3\n" +
                 "node 1 0 0\n" +
@@ -581,7 +629,78 @@ public class MainActivity extends AppCompatActivity {
                 "analyze 1\n" +
                 "puts \"Node 2 Ux: [nodeDisp 2 1]\"\n" +
                 "puts \"Node 3 Ux: [nodeDisp 3 1]\"\n";
-        binding.etScriptEditor.setText(sampleTcl);
+    }
+
+    private String getSamplePythonScript() {
+        return "# Portal Frame + ARPACK Modal + NumPy + Gmsh 5.0 (OpenSeesPy)\n" +
+                "import math\n" +
+                "import numpy as np\n" +
+                "import openseespy.opensees as ops\n" +
+                "import gmsh\n\n" +
+                "ops.wipe()\n" +
+                "ops.model('basic', '-ndm', 2, '-ndf', 3)\n" +
+                "ops.node(1, 0.0, 0.0)\n" +
+                "ops.node(2, 4.0, 0.0)\n" +
+                "ops.node(3, 0.0, 3.0)\n" +
+                "ops.node(4, 4.0, 3.0)\n" +
+                "ops.fix(1, 1, 1, 1)\n" +
+                "ops.fix(2, 1, 1, 1)\n" +
+                "ops.mass(3, 10.0, 10.0, 1.0)\n" +
+                "ops.mass(4, 10.0, 10.0, 1.0)\n" +
+                "ops.geomTransf('Linear', 1)\n" +
+                "ops.element('elasticBeamColumn', 1, 1, 3, 0.04, 2.0e8, 5.33e-4, 1)\n" +
+                "ops.element('elasticBeamColumn', 2, 2, 4, 0.04, 2.0e8, 5.33e-4, 1)\n" +
+                "ops.element('elasticBeamColumn', 3, 3, 4, 0.04, 2.0e8, 5.33e-4, 1)\n" +
+                "evs = ops.eigen(3)\n" +
+                "for i, ev in enumerate(evs):\n" +
+                "    T = 2.0 * math.pi / math.sqrt(ev)\n" +
+                "    print(f'Mode {i+1}: T = {T:.4f} s, f = {1.0/T:.4f} Hz')\n\n" +
+                "gmsh.initialize()\n" +
+                "gmsh.option.setNumber('General.Terminal', 0)\n" +
+                "gmsh.model.add('beam')\n" +
+                "gmsh.model.occ.addBox(0, 0, 0, 1.0, 0.3, 0.3)\n" +
+                "gmsh.model.occ.synchronize()\n" +
+                "gmsh.model.mesh.generate(3)\n" +
+                "ntags, _, _ = gmsh.model.mesh.getNodes()\n" +
+                "gmsh.finalize()\n" +
+                "print(f'NumPy {np.__version__} | Gmsh OCCT nodes: {len(ntags)}')\n";
+    }
+
+    private String getSampleMumpsPythonScript() {
+        return "# Cantilever Beam with MUMPS (METIS & SCOTCH) - OpenSeesPy\n" +
+                "import openseespy.opensees as ops\n\n" +
+                "for label, icntl7 in [('METIS', 5), ('SCOTCH', 3)]:\n" +
+                "    ops.wipe()\n" +
+                "    ops.model('basic', '-ndm', 2, '-ndf', 3)\n" +
+                "    ops.node(1, 0.0, 0.0)\n" +
+                "    ops.node(2, 10.0, 0.0)\n" +
+                "    ops.fix(1, 1, 1, 1)\n" +
+                "    ops.geomTransf('Linear', 1)\n" +
+                "    ops.element('elasticBeamColumn', 1, 1, 2, 0.01, 2.0e8, 1.0e-4, 1)\n" +
+                "    ops.timeSeries('Linear', 1)\n" +
+                "    ops.pattern('Plain', 1, 1)\n" +
+                "    ops.load(2, 0.0, -100.0, 0.0)\n" +
+                "    ops.system('Mumps', '-ICNTL7', icntl7)\n" +
+                "    ops.numberer('RCM')\n" +
+                "    ops.constraints('Plain')\n" +
+                "    ops.integrator('LoadControl', 1.0)\n" +
+                "    ops.algorithm('Linear')\n" +
+                "    ops.analysis('Static')\n" +
+                "    ops.analyze(1)\n" +
+                "    uy = ops.nodeDisp(2, 2)\n" +
+                "    exact = -100.0 * 1000.0 / (3.0 * 2.0e8 * 1.0e-4)\n" +
+                "    print(f'MUMPS ({label}): Uy = {uy:.12f} m | err = {abs(uy - exact):.3e}')\n";
+    }
+
+    private String getSampleDrawScript() {
+        return "# Open CASCADE 8.0.2 DRAWEXE -b Headless CAD Script\n" +
+                "pload ALL\n" +
+                "box b1 10 10 10\n" +
+                "box b2 2 2 2 6 6 6\n" +
+                "bcut b_cut b1 b2\n" +
+                "writebrep b_cut sample_cut.brep\n" +
+                "puts \"DRAWEXE -b boolean bcut + writebrep OK\"\n" +
+                "exit\n";
     }
 
     private void updateRendererModel() {

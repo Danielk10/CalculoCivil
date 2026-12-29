@@ -17,6 +17,11 @@
     <string name="btn_apply_load">Apply Load</string>
     <string name="btn_run_tcl">Run TCL</string>
     <string name="btn_run_python">Run Python</string>
+    <string name="btn_run_draw">Run DRAW</string>
+    <string name="btn_sample_tcl">Ejemplo TCL</string>
+    <string name="btn_sample_py">Ejemplo Py</string>
+    <string name="btn_sample_mumps">Ejemplo MUMPS</string>
+    <string name="btn_sample_draw">Ejemplo DRAW</string>
     <string name="btn_import">Import</string>
     <string name="btn_export">Export</string>
     <string name="hint_node_id">Node ID</string>
