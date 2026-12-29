@@ -30,10 +30,14 @@ ops_ldflags="$ldflags -L$prefix/lib -Wl,--push-state,--whole-archive,$rt_builtin
 mumps_libs="$prefix/lib/libdmumps.so;$prefix/lib/libmumps_common.so;$prefix/lib/libpord.so;$prefix/lib/libmpiseq.so;$prefix/lib/libesmumps.so;$prefix/lib/libscotch.so;$prefix/lib/libscotcherr.so;$prefix/lib/libmetis.so"
 extra_libs="$prefix/lib/libgfortran.so;$prefix/lib/libgomp.so;$prefix/lib/libhdf5_hl.so;m"
 
-rm -rf "$build/opensees"
+if [[ "${CAE_FRESH_BUILD:-0}" == "1" ]]; then
+  rm -rf "$build/opensees"
+fi
+if [[ ! -f "$build/opensees/build.ninja" ]]; then
 cmake -S "$src/opensees" -B "$build/opensees" "${cmake_args[@]}" \
   -DOPS_FINAL_TARGET=OpenSeesPy \
   -DOPS_USE_MUMPS_SEQ=ON \
+  -DOPS_MUMPS_INCLUDE_DIR="$prefix/include" \
   -DOPS_MUMPS_SEQ_INCLUDE_DIR="$prefix/include_seq" \
   -DMUMPS_LIBRARIES="$mumps_libs" \
   -DOPS_ANDROID_EXTRA_LIBS="$extra_libs" \
@@ -63,6 +67,7 @@ cmake -S "$src/opensees" -B "$build/opensees" "${cmake_args[@]}" \
   -DEigen3_INCLUDE_DIR="$prefix/include/eigen3" \
   -DMPI_FOUND=FALSE \
   -DMKL_FOUND=FALSE
+fi
 
 cmake --build "$build/opensees" --target OpenSees --parallel "$jobs"
 cmake --build "$build/opensees" --target OpenSeesPy --parallel "$jobs"

@@ -1,6 +1,6 @@
 diff -ruN a/CMakeLists.txt b/CMakeLists.txt
---- a/CMakeLists.txt	2026-12-29 09:56:35.124270127 +0000
-+++ b/CMakeLists.txt	2026-12-29 09:56:35.619438541 +0000
+--- a/CMakeLists.txt	2026-12-29 11:13:57.958229905 +0000
++++ b/CMakeLists.txt	2026-12-29 11:13:57.958516046 +0000
 @@ -50,7 +50,14 @@
  
  
@@ -67,22 +67,35 @@ diff -ruN a/CMakeLists.txt b/CMakeLists.txt
  #add_compile_options(-g)
  
  # Warnings
-@@ -494,6 +518,14 @@
+@@ -352,6 +376,9 @@
+     set(OPS_INCLUDE_DIRS ${OPS_INCLUDE_DIRS} ${dir_path})
+ endforeach()
+ list(REMOVE_DUPLICATES OPS_INCLUDE_DIRS)
++if (OPS_USE_MUMPS_SEQ)
++  list(FILTER OPS_INCLUDE_DIRS EXCLUDE REGEX "/OTHER/MUMPS(/|$)")
++endif()
+ 
+ include_directories(${OPS_INCLUDE_DIRS})
+ # end TODO
+@@ -494,6 +521,17 @@
  
  
  
 +option(OPS_USE_MUMPS_SEQ "Enable sequential MUMPS solver (libseq)" OFF)
 +if (OPS_USE_MUMPS_SEQ)
 +  add_compile_definitions(_MUMPS)
++  if (DEFINED OPS_MUMPS_INCLUDE_DIR)
++    include_directories(BEFORE "${OPS_MUMPS_INCLUDE_DIR}")
++  endif()
 +  if (DEFINED OPS_MUMPS_SEQ_INCLUDE_DIR)
-+    include_directories("${OPS_MUMPS_SEQ_INCLUDE_DIR}")
++    include_directories(BEFORE "${OPS_MUMPS_SEQ_INCLUDE_DIR}")
 +  endif()
 +endif()
 +
  add_library(OPS_Numerics INTERFACE)
  
  target_link_libraries(OPS_Numerics INTERFACE
-@@ -507,6 +539,8 @@
+@@ -507,6 +545,8 @@
         ${ITPACK_LIBRARIES}
         ${LAPACK_LIBRARIES}
         ${EIGENAPI_LIBRARIES}
@@ -91,7 +104,7 @@ diff -ruN a/CMakeLists.txt b/CMakeLists.txt
  )
  
  set(TCL_LIBRARIES ${TCL_LIBRARY})
-@@ -842,7 +876,11 @@
+@@ -842,7 +882,11 @@
      ${OPS_SRC_DIR}/actor/objectBroker/FEM_ObjectBrokerAllClasses.cpp
  )
  
@@ -104,7 +117,7 @@ diff -ruN a/CMakeLists.txt b/CMakeLists.txt
  
  target_include_directories(OpenSeesPy PUBLIC ${Python_INCLUDE_DIRS})
  
-@@ -852,6 +890,7 @@
+@@ -852,6 +896,7 @@
     OPS_Reliability
     OPS_Recorder
     OPS_Numerics
@@ -112,9 +125,47 @@ diff -ruN a/CMakeLists.txt b/CMakeLists.txt
     HDF5::HDF5	
     ZLIB::ZLIB	
     Eigen3::Eigen	
+diff -ruN a/SRC/api/CMakeLists.txt b/SRC/api/CMakeLists.txt
+--- a/SRC/api/CMakeLists.txt	2026-12-29 11:13:58.139230871 +0000
++++ b/SRC/api/CMakeLists.txt	2026-12-29 11:13:58.139473139 +0000
+@@ -31,3 +31,5 @@
+ 
+ target_include_directories(OPS_Api PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+ 
++
++set_target_properties(OPS_Api PROPERTIES LINKER_LANGUAGE CXX)
+diff -ruN a/SRC/interpreter/OpenSeesCommands.cpp b/SRC/interpreter/OpenSeesCommands.cpp
+--- a/SRC/interpreter/OpenSeesCommands.cpp	2026-12-29 11:13:58.231156190 +0000
++++ b/SRC/interpreter/OpenSeesCommands.cpp	2026-12-29 11:13:58.231439110 +0000
+@@ -3767,7 +3767,7 @@
+ #else
+ #ifdef _MUMPS
+     MumpsSolver *theSolver = new MumpsSolver(icntl7, icntl14);
+-    theSOE = new MumpsSOE(*theSolver, matType);
++    MumpsSOE *theSOE = new MumpsSOE(*theSolver, matType);
+     return theSOE;
+ #endif
+ #endif
+diff -ruN a/SRC/system_of_eqn/eigenSOE/sparsePython/CMakeLists.txt b/SRC/system_of_eqn/eigenSOE/sparsePython/CMakeLists.txt
+--- a/SRC/system_of_eqn/eigenSOE/sparsePython/CMakeLists.txt	2026-12-29 11:13:58.709311889 +0000
++++ b/SRC/system_of_eqn/eigenSOE/sparsePython/CMakeLists.txt	2026-12-29 11:13:58.709561004 +0000
+@@ -15,6 +15,11 @@
+     SparsePythonEigenFactory.h
+ )
+ 
+-find_package(Python3 COMPONENTS Development REQUIRED)
+-target_link_libraries(OPS_SysOfEqnPython PRIVATE Python3::Python)
++if(ANDROID AND DEFINED Python_INCLUDE_DIRS AND DEFINED Python_LIBRARIES)
++  target_include_directories(OPS_SysOfEqnPython PRIVATE ${Python_INCLUDE_DIRS})
++  target_link_libraries(OPS_SysOfEqnPython PRIVATE ${Python_LIBRARIES})
++else()
++  find_package(Python3 COMPONENTS Development REQUIRED)
++  target_link_libraries(OPS_SysOfEqnPython PRIVATE Python3::Python)
++endif()
+ 
 diff -ruN a/SRC/system_of_eqn/linearSOE/CMakeLists.txt b/SRC/system_of_eqn/linearSOE/CMakeLists.txt
---- a/SRC/system_of_eqn/linearSOE/CMakeLists.txt	2026-12-29 09:56:35.606642685 +0000
-+++ b/SRC/system_of_eqn/linearSOE/CMakeLists.txt	2026-12-29 09:56:35.619643454 +0000
+--- a/SRC/system_of_eqn/linearSOE/CMakeLists.txt	2026-12-29 11:13:58.330437177 +0000
++++ b/SRC/system_of_eqn/linearSOE/CMakeLists.txt	2026-12-29 11:13:58.330687456 +0000
 @@ -30,6 +30,8 @@
  add_subdirectory(profileSPD)
  #add_subdirectory(cg)
@@ -126,8 +177,8 @@ diff -ruN a/SRC/system_of_eqn/linearSOE/CMakeLists.txt b/SRC/system_of_eqn/linea
  add_subdirectory(itpack)
  
 diff -ruN a/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt b/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt
---- a/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt	2026-12-29 09:56:35.609778380 +0000
-+++ b/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt	2026-12-29 09:56:35.619803562 +0000
+--- a/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt	2026-12-29 11:13:58.332829840 +0000
++++ b/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt	2026-12-29 11:13:58.333025542 +0000
 @@ -5,11 +5,15 @@
  #
  #==============================================================================
@@ -147,8 +198,8 @@ diff -ruN a/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt b/SRC/system_of_eqn
  
  target_include_directories(OPS_SysOfEqn PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 diff -ruN a/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp b/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp
---- a/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp	2026-12-29 09:56:35.610794222 +0000
-+++ b/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp	2026-12-29 09:56:35.620473249 +0000
+--- a/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp	2026-12-29 11:13:58.333618877 +0000
++++ b/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp	2026-12-29 11:13:58.333766067 +0000
 @@ -48,42 +48,36 @@
  #endif
  
@@ -221,9 +272,37 @@ diff -ruN a/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp b/SRC/system_of_eq
        init = true;
      }
      
+@@ -115,6 +110,7 @@
+     // analyze the matrix
+     id.n = theMumpsSOE->size;
+     id.nz = theMumpsSOE->nnz;
++    id.nnz = theMumpsSOE->nnz;
+     id.irn = theMumpsSOE->rowA;
+     id.jcn = theMumpsSOE->colA;
+     id.a = theMumpsSOE->A;
+@@ -172,7 +168,8 @@
+ 
+     // factor the matrix
+     id.n   = theMumpsSOE->size; 
+-    id.nz  = theMumpsSOE->nnz; 
++    id.nz  = theMumpsSOE->nnz;
++    id.nnz = theMumpsSOE->nnz; 
+     id.irn = theMumpsSOE->rowA;
+     id.jcn = theMumpsSOE->colA;
+     id.a   = theMumpsSOE->A; 
+@@ -188,7 +185,8 @@
+   } else {
+     // factor the matrix
+     id.n   = theMumpsSOE->size; 
+-    id.nz  = theMumpsSOE->nnz; 
++    id.nz  = theMumpsSOE->nnz;
++    id.nnz = theMumpsSOE->nnz; 
+     id.irn = theMumpsSOE->rowA;
+     id.jcn = theMumpsSOE->colA;
+     id.a   = theMumpsSOE->A; 
 diff -ruN a/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt b/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt
---- a/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt	2026-12-29 09:56:35.613746462 +0000
-+++ b/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt	2026-12-29 09:56:35.620660144 +0000
+--- a/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt	2026-12-29 11:13:58.335826343 +0000
++++ b/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt	2026-12-29 11:13:58.336000541 +0000
 @@ -32,9 +32,8 @@
          PFEMSolver.cpp
          PFEMSolver_Laplace.cpp
@@ -256,8 +335,8 @@ diff -ruN a/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt b/SRC/system_of
  if(MPI_FOUND)
  
 diff -ruN a/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.cpp b/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.cpp
---- a/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.cpp	2026-12-29 09:56:35.615070296 +0000
-+++ b/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.cpp	2026-12-29 09:56:35.620834181 +0000
+--- a/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.cpp	2026-12-29 11:13:58.336813564 +0000
++++ b/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.cpp	2026-12-29 11:13:58.336979519 +0000
 @@ -76,9 +76,11 @@
      int Psize = Mp.Size();
      int size = B.Size();
@@ -270,3 +349,20 @@ diff -ruN a/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.c
  
      if(Vsize<=0 || Psize<=0) {
          opserr<<"WARNING: Fsize or Psize or Pisize <= 0 -- ";
+diff -ruN a/SRC/system_of_eqn/linearSOE/sparsePython/CMakeLists.txt b/SRC/system_of_eqn/linearSOE/sparsePython/CMakeLists.txt
+--- a/SRC/system_of_eqn/linearSOE/sparsePython/CMakeLists.txt	2026-12-29 11:13:58.338489714 +0000
++++ b/SRC/system_of_eqn/linearSOE/sparsePython/CMakeLists.txt	2026-12-29 11:13:58.338644756 +0000
+@@ -15,6 +15,11 @@
+     SparsePythonFactory.h
+ )
+ 
+-find_package(Python3 COMPONENTS Development REQUIRED)
+-target_link_libraries(OPS_SysOfEqnPython PRIVATE Python3::Python)
++if(ANDROID AND DEFINED Python_INCLUDE_DIRS AND DEFINED Python_LIBRARIES)
++  target_include_directories(OPS_SysOfEqnPython PRIVATE ${Python_INCLUDE_DIRS})
++  target_link_libraries(OPS_SysOfEqnPython PRIVATE ${Python_LIBRARIES})
++else()
++  find_package(Python3 COMPONENTS Development REQUIRED)
++  target_link_libraries(OPS_SysOfEqnPython PRIVATE Python3::Python)
++endif()
+ 

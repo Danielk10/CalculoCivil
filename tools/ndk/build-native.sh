@@ -2,7 +2,7 @@
 source "$(dirname "$0")/android.sh" "$1"
 shift
 if (( $# == 0 )); then
-  set -- gomp libgfortran python hdf5 openblas occt metis scotch mumps numpy med gmsh eigen tcl opensees
+  set -- gomp libgfortran python hdf5 openblas tcl occt metis scotch mumps numpy med gmsh eigen opensees
 fi
 failed=0
 for task in "$@"; do
