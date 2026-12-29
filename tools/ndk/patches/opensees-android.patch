@@ -1,0 +1,272 @@
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-12-29 09:56:35.124270127 +0000
++++ b/CMakeLists.txt	2026-12-29 09:56:35.619438541 +0000
+@@ -50,7 +50,14 @@
+ 
+ 
+ 
+-if ("${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang")
++if (ANDROID)
++ message(STATUS "COMPILER: Android NDK Clang + shared GNU Fortran/OpenMP")
++ set(BUILD_SHARED_LIBS OFF)
++ set(OPS_Use_Graphics_Option None)
++ set(CMAKE_Fortran_IMPLICIT_LINK_LIBRARIES "")
++ add_compile_options(-fPIC)
++ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
++elseif ("${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang")
+  MESSAGE("STATUS" "COMPILER: Clang (macOS Configuration)")
+ 
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0")
+@@ -122,8 +129,23 @@
+ endif()
+ 
+ find_package(ZLIB REQUIRED)
+-find_package(HDF5 REQUIRED)
+-find_package(TCL REQUIRED)
++if (ANDROID AND DEFINED HDF5_LIBRARIES AND DEFINED HDF5_INCLUDE_DIR)
++    set(HDF5_FOUND TRUE)
++    if (NOT TARGET HDF5::HDF5)
++        add_library(HDF5::HDF5 INTERFACE IMPORTED)
++        set_target_properties(HDF5::HDF5 PROPERTIES
++            INTERFACE_INCLUDE_DIRECTORIES "${HDF5_INCLUDE_DIR}"
++            INTERFACE_LINK_LIBRARIES "${HDF5_LIBRARIES}"
++        )
++    endif()
++else()
++    find_package(HDF5 REQUIRED)
++endif()
++if (ANDROID AND DEFINED TCL_LIBRARY AND DEFINED TCL_INCLUDE_PATH)
++    set(TCL_FOUND TRUE)
++else()
++    find_package(TCL REQUIRED)
++endif()
+ 
+ if(TARGET tcl::tcl)
+ 	  
+@@ -219,10 +241,10 @@
+ #  defines: compile flags & user supplied paths and includes if not using conan
+ #
+ 
+-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
++if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
+   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC")
+   add_compile_definitions(_LINUX _UNIX _TCL85)
+-  if (NOT_USING_CONAN)
++  if (NOT_USING_CONAN AND NOT ANDROID)
+     include(OpenSeesDependenciesUnix)
+   endif()
+ endif()
+@@ -263,7 +285,9 @@
+ set(CMAKE_C_STANDARD 11)
+ set(CMAKE_FORTRAN_STANDARD 08)
+ 
+-set(CMAKE_CXX_ARCHIVE_CREATE "<CMAKE_AR> cqls <TARGET> <LINK_FLAGS> <OBJECTS>")
++if (NOT ANDROID)
++  set(CMAKE_CXX_ARCHIVE_CREATE "<CMAKE_AR> cqls <TARGET> <LINK_FLAGS> <OBJECTS>")
++endif()
+ #add_compile_options(-g)
+ 
+ # Warnings
+@@ -494,6 +518,14 @@
+ 
+ 
+ 
++option(OPS_USE_MUMPS_SEQ "Enable sequential MUMPS solver (libseq)" OFF)
++if (OPS_USE_MUMPS_SEQ)
++  add_compile_definitions(_MUMPS)
++  if (DEFINED OPS_MUMPS_SEQ_INCLUDE_DIR)
++    include_directories("${OPS_MUMPS_SEQ_INCLUDE_DIR}")
++  endif()
++endif()
++
+ add_library(OPS_Numerics INTERFACE)
+ 
+ target_link_libraries(OPS_Numerics INTERFACE
+@@ -507,6 +539,8 @@
+        ${ITPACK_LIBRARIES}
+        ${LAPACK_LIBRARIES}
+        ${EIGENAPI_LIBRARIES}
++       ${MUMPS_LIBRARIES}
++       ${OPS_ANDROID_EXTRA_LIBS}
+ )
+ 
+ set(TCL_LIBRARIES ${TCL_LIBRARY})
+@@ -842,7 +876,11 @@
+     ${OPS_SRC_DIR}/actor/objectBroker/FEM_ObjectBrokerAllClasses.cpp
+ )
+ 
+-set_target_properties(OpenSeesPy PROPERTIES PREFIX "")
++if (ANDROID)
++  set_target_properties(OpenSeesPy PROPERTIES PREFIX "" OUTPUT_NAME "opensees")
++else()
++  set_target_properties(OpenSeesPy PROPERTIES PREFIX "")
++endif()
+ 
+ target_include_directories(OpenSeesPy PUBLIC ${Python_INCLUDE_DIRS})
+ 
+@@ -852,6 +890,7 @@
+    OPS_Reliability
+    OPS_Recorder
+    OPS_Numerics
++   ${CMAKE_DL_LIBS}
+    HDF5::HDF5	
+    ZLIB::ZLIB	
+    Eigen3::Eigen	
+diff -ruN a/SRC/system_of_eqn/linearSOE/CMakeLists.txt b/SRC/system_of_eqn/linearSOE/CMakeLists.txt
+--- a/SRC/system_of_eqn/linearSOE/CMakeLists.txt	2026-12-29 09:56:35.606642685 +0000
++++ b/SRC/system_of_eqn/linearSOE/CMakeLists.txt	2026-12-29 09:56:35.619643454 +0000
+@@ -30,6 +30,8 @@
+ add_subdirectory(profileSPD)
+ #add_subdirectory(cg)
+ #add_subdirectory(petsc)
+-#add_subdirectory(mumps)
++if(OPS_USE_MUMPS_SEQ)
++  add_subdirectory(mumps)
++endif()
+ add_subdirectory(itpack)
+ 
+diff -ruN a/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt b/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt
+--- a/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt	2026-12-29 09:56:35.609778380 +0000
++++ b/SRC/system_of_eqn/linearSOE/mumps/CMakeLists.txt	2026-12-29 09:56:35.619803562 +0000
+@@ -5,11 +5,15 @@
+ #
+ #==============================================================================
+ 
++if(OPS_USE_MUMPS_SEQ)
+ target_sources(OPS_SysOfEqn
+     PRIVATE
+-
++      MumpsSOE.cpp
++      MumpsSolver.cpp
+     PUBLIC
+-
++      MumpsSOE.h
++      MumpsSolver.h
+ )
++endif()
+ 
+ target_include_directories(OPS_SysOfEqn PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+diff -ruN a/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp b/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp
+--- a/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp	2026-12-29 09:56:35.610794222 +0000
++++ b/SRC/system_of_eqn/linearSOE/mumps/MumpsSolver.cpp	2026-12-29 09:56:35.620473249 +0000
+@@ -48,42 +48,36 @@
+ #endif
+ 
+ #ifndef OPENSEES_INCLUDED_MPI
+-#include <libseq\mpi.h>
++#include <mpi.h>
++#endif
++#ifndef USE_COMM_WORLD
++#define USE_COMM_WORLD (-987654)
+ #endif
+ 
+ MumpsSolver::MumpsSolver(int ICNTL7, int ICNTL14)
+   :LinearSOESolver(SOLVER_TAGS_MumpsSolver),
+-   theMumpsSOE(0)
++   theMumpsSOE(0), init(false), icntl14(ICNTL14), icntl7(ICNTL7), needsSetSize(false)
+ {
+-
+-  std::cerr << "MumpsSOlver - constructor\n";
+-
+   memset(&id, 0, sizeof(id));
+-
+-  init = false;
+-  id.job=-1; 
+-  id.par=1; 
+-
++  id.job=-1;
++  id.par=1;
++#ifdef OPENSEES_INCLUDED_MPI
+ #ifdef _OPENMPI
+-  //  id.comm_fortran=-987654;
+   id.comm_fortran=0;
+ #else
+   id.comm_fortran=MPI_Comm_c2f(MPI_COMM_WORLD);
+ #endif
+-
+-  id.ICNTL(14) = ICNTL14;
+-  id.ICNTL(7)=ICNTL7;;
+-
+-  needsSetSize = false;
++#else
++  id.comm_fortran=USE_COMM_WORLD;
++#endif
+ }
+ 
+ MumpsSolver::~MumpsSolver()
+ {
+-  std::cerr << "MumpsSOlver - destructor\n";
+-  opserr << "MumpsParallelSOlver::DESTRUCTOR - start\n";
+-  id.job=-2; 
+-  dmumps_c(&id); /* Terminate instance */
+-  opserr << "MumpsParallelSOlver::DESTRUCTOR - end\n";
++  if (init) {
++    id.job=-2;
++    dmumps_c(&id); /* Terminate instance */
++  }
+ }
+ 
+ int 
+@@ -95,10 +89,11 @@
+   else {
+     
+     if (init == false) {
+-      std::cerr << "MumpsSOlver - initMumps\n";
+       id.sym = theMumpsSOE->matType;
+-      id.job=-1; 
++      id.job=-1;
+       dmumps_c(&id);
++      id.ICNTL(14) = icntl14;
++      id.ICNTL(7) = icntl7;
+       init = true;
+     }
+     
+diff -ruN a/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt b/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt
+--- a/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt	2026-12-29 09:56:35.613746462 +0000
++++ b/SRC/system_of_eqn/linearSOE/sparseGEN/CMakeLists.txt	2026-12-29 09:56:35.620660144 +0000
+@@ -32,9 +32,8 @@
+         PFEMSolver.cpp
+         PFEMSolver_Laplace.cpp
+         PFEMSolver_LumpM.cpp
+-        PFEMSolver_LumpM.cpp
+         PFEMSolver_Umfpack.cpp
+-        PFEMSolver_Mumps.cpp	
++        PFEMSolver_Mumps.cpp
+     PUBLIC
+         PFEMCompressibleLinSOE.h
+         PFEMCompressibleSolver.h
+@@ -46,10 +45,17 @@
+         PFEMSolver.h
+         PFEMSolver_Laplace.h
+         PFEMSolver_LumpM.h
+-        PFEMSolver_LumpM.h
+         PFEMSolver_Umfpack.h
+-        PFEMSolver_Mumps.h	
++        PFEMSolver_Mumps.h
++)
++if(OPS_USE_MUMPS_SEQ)
++target_sources(OPS_PFEM
++    PRIVATE
++        PFEMCompressibleSolver_Mumps.cpp
++    PUBLIC
++        PFEMCompressibleSolver_Mumps.h
+ )
++endif()
+ 
+ if(MPI_FOUND)
+ 
+diff -ruN a/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.cpp b/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.cpp
+--- a/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.cpp	2026-12-29 09:56:35.615070296 +0000
++++ b/SRC/system_of_eqn/linearSOE/sparseGEN/PFEMCompressibleSolver_Mumps.cpp	2026-12-29 09:56:35.620834181 +0000
+@@ -76,9 +76,11 @@
+     int Psize = Mp.Size();
+     int size = B.Size();
+ 
++#if defined(_PARALLEL_PROCESSING) || defined(_PARALLEL_INTERPRETERS)
+     MPI_Bcast(&Vsize, 1, MPI_INT, 0, MPI_COMM_WORLD);
+     MPI_Bcast(&Psize, 1, MPI_INT, 0, MPI_COMM_WORLD);
+     MPI_Bcast(&size, 1, MPI_INT, 0, MPI_COMM_WORLD);
++#endif
+ 
+     if(Vsize<=0 || Psize<=0) {
+         opserr<<"WARNING: Fsize or Psize or Pisize <= 0 -- ";
