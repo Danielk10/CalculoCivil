@@ -24,7 +24,7 @@ public class AssetHelper {
     private static final String TAG = "AssetHelper";
     private static final String PREFS_NAME = "OpenSeesRuntimePrefs";
     private static final String KEY_RUNTIME_VERSION = "runtime_version";
-    private static final String RUNTIME_VERSION = "opensees-3.8.0-ndk30-v1";
+    private static final String RUNTIME_VERSION = "opensees-3.8.0-ndk30-v2";
     private static final int BUFFER_SIZE = 16384;
 
     public static File getRuntimeDir(Context context) {
@@ -53,6 +53,10 @@ public class AssetHelper {
 
     public static File getCasRootDir(Context context) {
         return new File(getRuntimeDir(context), "share/opencascade");
+    }
+
+    public static File getVtkProjDir(Context context) {
+        return new File(getRuntimeDir(context), "share/vtk-9.7/proj");
     }
 
     public static boolean areAssetsExtracted(Context context) {

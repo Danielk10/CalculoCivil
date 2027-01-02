@@ -56,8 +56,8 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            // Los ELF ya salen depurados y auditados (16 KiB) por package-opensees.py
-            keepDebugSymbols += ['**/lib*_bin.so', '**/libpyext_*.so']
+            // Todos los ELF ya salen depurados y auditados (16 KiB) por package-opensees.py
+            keepDebugSymbols += ['**/*.so']
         }
     }
 

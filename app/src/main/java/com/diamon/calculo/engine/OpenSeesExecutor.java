@@ -299,13 +299,18 @@ public class OpenSeesExecutor {
         // Tcl 8.6.19
         env.put("TCL_LIBRARY", tclLib.getAbsolutePath());
 
-        // Open CASCADE DRAWEXE -b headless
+        // Open CASCADE DRAWEXE -b headless + VTK 9.7.2 (libproj proj.db)
         env.put("CASROOT", casRoot.getAbsolutePath());
         env.put("CSF_OCCTResourcePath", new File(casRoot, "resources").getAbsolutePath());
         env.put("DRAWHOME", drawRes.getAbsolutePath());
         env.put("DRAWDEFAULT", new File(drawRes, "DrawDefault").getAbsolutePath());
         env.put("CSF_DrawPluginDefaults", drawRes.getAbsolutePath());
         env.put("CSF_DrawDefaults", drawRes.getAbsolutePath());
+        File vtkProj = AssetHelper.getVtkProjDir(appContext);
+        if (vtkProj.isDirectory()) {
+            env.put("PROJ_DATA", vtkProj.getAbsolutePath());
+            env.put("PROJ_LIB", vtkProj.getAbsolutePath());
+        }
 
         // Python 3.11 + OpenSeesPy + NumPy + Gmsh + MED
         env.put("PYTHONHOME", runtimeDir.getAbsolutePath());
