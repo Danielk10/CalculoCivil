@@ -2,12 +2,12 @@
 source "$(dirname "$0")/android.sh" "$1"
 shift
 if (( $# == 0 )); then
-  set -- gomp libgfortran python hdf5 openblas tcl occt metis scotch mumps numpy med gmsh eigen opensees
+  set -- gomp libgfortran python hdf5 openblas tcl freetype freeimage rapidjson draco onetbb vtk occt metis scotch mumps numpy med gmsh eigen opensees
 fi
 failed=0
 for task in "$@"; do
   case "$task" in
-    gomp|check-fortran|libgfortran|check-runtime|python|hdf5|openblas|occt|metis|scotch|mumps|numpy|med|gmsh|eigen|tcl|opensees) ;;
+    gomp|check-fortran|libgfortran|check-runtime|python|hdf5|openblas|tcl|freetype|freeimage|rapidjson|draco|onetbb|vtk|occt|metis|scotch|mumps|numpy|med|gmsh|eigen|opensees) ;;
     *) echo "Tarea desconocida: $task" >&2; exit 2 ;;
   esac
   log="$work/logs/$task-$abi.log"
@@ -16,7 +16,7 @@ for task in "$@"; do
     echo "[$abi] $task OK"
     if [[ "${CAE_CLEAN_BUILD:-1}" == "1" ]]; then
       case "$task" in
-        gomp|libgfortran|python|hdf5|openblas|occt|metis|scotch|mumps|numpy|med|gmsh|eigen|tcl|opensees)
+        gomp|libgfortran|python|hdf5|openblas|tcl|freetype|freeimage|draco|onetbb|vtk|occt|metis|scotch|mumps|numpy|med|gmsh|eigen|opensees)
           rm -rf "$build/$task"
           ;;
       esac

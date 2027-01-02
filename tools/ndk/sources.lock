@@ -10,5 +10,11 @@ gmsh.tgz gmsh 53c52947240ef56edd82ca568f82345a0b4b7814e6090bb473233dab32b56851 h
 scotch.tar.gz scotch 8ef4719d6a3356e9c4ca7fefd7e2ac40deb69779a5c116f44da75d13b3d2c2c3 https://gitlab.inria.fr/scotch/scotch/-/archive/v7.0.4/scotch-v7.0.4.tar.gz
 mumps.tgz mumps 84a47f7c4231b9efdf4d4f631a2cae2bdd9adeaabc088261d15af040143ed112 https://mumps-solver.org/MUMPS_5.7.3.tar.gz
 tcl.tgz tcl 67939fea0738c3bf4945ef40f044fbc587bd31fa26e724aa4c4efbf4673625b1 https://codeload.github.com/tcltk/tcl/tar.gz/refs/tags/core-8-6-19
+freetype.tar.xz freetype 0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289 https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz
+freeimage.zip freeimage f41379682f9ada94ea7b34fe86bf9ee00935a3147be41b6569c9605a53e438fd https://downloads.sourceforge.net/project/freeimage/Source%20Distribution/3.18.0/FreeImage3180.zip
+rapidjson.tgz rapidjson bf7ced29704a1e696fbccf2a2b4ea068e7774fa37f6d7dd4039d0787f8bed98e https://codeload.github.com/Tencent/rapidjson/tar.gz/refs/tags/v1.1.0
+draco.tgz draco 5b84e0e212ccc7b03ace681760a65a66fe2481a5f54df65154cfc8f0cbb87148 https://codeload.github.com/google/draco/tar.gz/refs/tags/1.5.9
+onetbb.tgz onetbb 80cb62e62defeee67ea1885a6f72d97ac81404f8fde9cded62fb51524808a30c https://codeload.github.com/oneapi-src/oneTBB/tar.gz/refs/tags/v2023.2.0
+vtk.tgz vtk 0095a3036b854e700dfabcabdf2b1b8fc90732f29cc485110a9d79011d596cc3 https://gitlab.kitware.com/vtk/vtk/-/archive/v9.7.2/vtk-v9.7.2.tar.gz
 eigen.tgz eigen b93c667d1b69265cdb4d9f30ec21f8facbbe8b307cf34c0b9942834c6d4fdbe2 https://gitlab.com/libeigen/eigen/-/archive/3.4.1/eigen-3.4.1.tar.gz
 opensees.tgz opensees 395d89f97ad0fe2a857e31b045c96badf23ad19ba8ce38f21c5a5d7891091810 https://codeload.github.com/OpenSees/OpenSees/tar.gz/refs/tags/v3.8.0

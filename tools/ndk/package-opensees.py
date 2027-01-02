@@ -203,6 +203,15 @@ def add_runtime_data(dest_assets: Path, ref_abi: str):
             rel = path.relative_to(draw_res)
             out.write(path, arcname=f"share/opencascade/resources/DrawResources/{rel.as_posix()}")
 
+        # 2b. Datos VTK libproj (proj.db portable) si están presentes en el prefijo
+        vtk_proj = prefix / "share/vtk-9.7/proj"
+        if vtk_proj.is_dir():
+            for path in sorted(vtk_proj.rglob("*")):
+                if path.is_symlink() or not path.is_file() or is_elf(path):
+                    continue
+                rel = path.relative_to(vtk_proj)
+                out.write(path, arcname=f"share/vtk-9.7/proj/{rel.as_posix()}")
+
         # 3. Paquetes Python puros: numpy, med, openseespy y gmsh.py
         for pkg in ("numpy", "med", "openseespy"):
             pkg_dir = sp / pkg
@@ -249,9 +258,12 @@ def stage_abi(dest: Path, abi: str):
         strip_copy(src, native / name, executable=True, strip=True)
         executables.add(name)
 
-    # 2. Bibliotecas compartidas de $prefix/lib/ (sin libtk/libX11/symlinks versionados)
+    # 2. Bibliotecas compartidas de $prefix/lib/ (sin libtk/libX11/symlinks ni overlays Aster/CalculiX)
     for path in sorted((prefix / "lib").iterdir()):
         if path.is_symlink() or not path.is_file() or path.suffix != ".so":
+            continue
+        low = path.name.lower()
+        if low.startswith(("libtfel", "libmfront", "libmtest", "libmfm", "libmgis", "libaster", "libbib", "libspooles", "libarpack")):
             continue
         if not is_elf(path):
             continue
