@@ -13,7 +13,7 @@ if [[ ! -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]]; then
   tmp_dir="$(mktemp -d)"
   trap 'rm -rf "${tmp_dir}"' EXIT
 
-  curl -fsSL "${CMDLINE_TOOLS_URL}" -o "${tmp_dir}/${CMDLINE_TOOLS_ZIP}"
+  curl --http1.1 --retry 4 -fsSL "${CMDLINE_TOOLS_URL}" -o "${tmp_dir}/${CMDLINE_TOOLS_ZIP}"
   unzip -q -o "${tmp_dir}/${CMDLINE_TOOLS_ZIP}" -d "${SDK_ROOT}/cmdline-tools"
   rm -rf "${SDK_ROOT}/cmdline-tools/latest"
   mv "${SDK_ROOT}/cmdline-tools/cmdline-tools" "${SDK_ROOT}/cmdline-tools/latest"
@@ -28,6 +28,7 @@ set -o pipefail
 
 sdkmanager --sdk_root="${ANDROID_SDK_ROOT}" \
   "platform-tools" \
+  "platforms;android-24" \
   "platforms;android-37.0" \
   "build-tools;37.0.0" \
   "cmake;4.1.2" \
