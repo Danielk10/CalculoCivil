@@ -6,4 +6,4 @@ Usar scripts de compilación desde fuente con el NDK de Android (`30.0.16248370`
 
 ## Caché privada de dependencias base (sin OpenSees)
 
-Para evitar recompilar la pila compartida tras reinicios de `/tmp`, restaurar o guardar los prefijos base (`include/`, `lib/`, `bin/`, `share/`) desde el repositorio privado `Danielk10/cae-android-ndk-cache` (`ndk30-base-v2`, con `ndk30-base-v1` como respaldo previo) usando `tools/ndk/cache.sh` (`restore-all`, `restore-prefix <abi>`, `save-prefix <abi>`, `save-host`). El script excluye explícitamente cualquier archivo de OpenSees, APK, AAB o clave de firma.
+Para evitar recompilar la pila compartida tras reinicios de `/tmp`, restaurar o guardar los prefijos base (`include/`, `lib/`, `bin/`, `share/`) desde el repositorio privado `Danielk10/cae-android-ndk-cache` (`ndk30-base-v2`, 5/5 ABI + `host/bionic/vtk-tools`) usando `tools/ndk/cache.sh` (`restore-all`, `restore-prefix <abi>`, `save-prefix <abi>`, `save-host`). El script excluye explícitamente cualquier archivo de OpenSees, APK, AAB o clave de firma.
